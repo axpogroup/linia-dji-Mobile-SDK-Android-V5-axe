@@ -10,17 +10,16 @@ import dji.sampleV5.aircraft.keyvalue.KeyValueDialogUtil
 import dji.sampleV5.aircraft.models.BasicAircraftControlVM
 import dji.sampleV5.aircraft.models.SimulatorVM
 import dji.sampleV5.aircraft.models.VirtualStickVM
-import dji.sampleV5.aircraft.util.Helper
-import dji.sampleV5.aircraft.util.ToastUtils
+import dji.v5.ux.util.Helper
+import dji.v5.ux.util.ToastUtils
 import dji.sampleV5.aircraft.virtualstick.OnScreenJoystick
 import dji.sampleV5.aircraft.virtualstick.OnScreenJoystickListener
 import dji.sdk.keyvalue.value.common.EmptyMsg
 import dji.sdk.keyvalue.value.flightcontroller.VirtualStickFlightControlParam
 import dji.v5.common.callback.CommonCallbacks
 import dji.v5.common.error.IDJIError
-import dji.v5.manager.aircraft.virtualstick.Stick
+import dji.v5.ux.flight.virtualstick.model.JoystickInputMapper
 import dji.v5.utils.common.JsonUtil
-import kotlin.math.abs
 
 /**
  * Class Description
@@ -167,40 +166,14 @@ class VirtualStickFragment : DJIFragment() {
     private fun initStickListener() {
         binding?.leftStickView?.setJoystickListener(object : OnScreenJoystickListener {
             override fun onTouch(joystick: OnScreenJoystick?, pX: Float, pY: Float) {
-                var leftPx = 0F
-                var leftPy = 0F
-
-                if (abs(pX) >= deviation) {
-                    leftPx = pX
-                }
-
-                if (abs(pY) >= deviation) {
-                    leftPy = pY
-                }
-
-                virtualStickVM.setLeftPosition(
-                    (leftPx * Stick.MAX_STICK_POSITION_ABS).toInt(),
-                    (leftPy * Stick.MAX_STICK_POSITION_ABS).toInt()
-                )
+                val position = JoystickInputMapper.map(pX, pY, deviation)
+                virtualStickVM.setLeftPosition(position.horizontal, position.vertical)
             }
         })
         binding?.rightStickView?.setJoystickListener(object : OnScreenJoystickListener {
             override fun onTouch(joystick: OnScreenJoystick?, pX: Float, pY: Float) {
-                var rightPx = 0F
-                var rightPy = 0F
-
-                if (abs(pX) >= deviation) {
-                    rightPx = pX
-                }
-
-                if (abs(pY) >= deviation) {
-                    rightPy = pY
-                }
-
-                virtualStickVM.setRightPosition(
-                    (rightPx * Stick.MAX_STICK_POSITION_ABS).toInt(),
-                    (rightPy * Stick.MAX_STICK_POSITION_ABS).toInt()
-                )
+                val position = JoystickInputMapper.map(pX, pY, deviation)
+                virtualStickVM.setRightPosition(position.horizontal, position.vertical)
             }
         })
     }
