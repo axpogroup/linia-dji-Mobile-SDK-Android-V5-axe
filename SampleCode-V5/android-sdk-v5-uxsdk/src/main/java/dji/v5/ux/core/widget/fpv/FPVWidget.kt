@@ -24,9 +24,7 @@ package dji.v5.ux.core.widget.fpv
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
@@ -35,17 +33,14 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
-import android.widget.TextView
-import androidx.annotation.ColorInt
-import androidx.annotation.Dimension
 import androidx.annotation.FloatRange
 import androidx.annotation.StyleRes
 import androidx.constraintlayout.widget.Guideline
 import androidx.core.content.res.use
+import androidx.core.graphics.createBitmap
 import dji.sdk.keyvalue.value.common.CameraLensType
 import dji.sdk.keyvalue.value.common.ComponentIndexType
 import dji.v5.manager.interfaces.ICameraStreamManager
-import dji.v5.utils.common.DisplayUtil
 import dji.v5.utils.common.LogPath
 import dji.v5.utils.common.LogUtils
 import dji.v5.ux.R
@@ -53,7 +48,11 @@ import dji.v5.ux.core.base.DJISDKModel
 import dji.v5.ux.core.base.SchedulerProvider
 import dji.v5.ux.core.base.widget.ConstraintLayoutWidget
 import dji.v5.ux.core.communication.ObservableInMemoryKeyedStore
-import dji.v5.ux.core.extension.*
+import dji.v5.ux.core.extension.getBooleanAndUse
+import dji.v5.ux.core.extension.getColorAndUse
+import dji.v5.ux.core.extension.getIntegerAndUse
+import dji.v5.ux.core.extension.getResourceIdAndUse
+import dji.v5.ux.core.extension.getString
 import dji.v5.ux.core.module.FlatCameraModule
 import dji.v5.ux.core.ui.CenterPointView
 import dji.v5.ux.core.ui.GridLineView
@@ -361,10 +360,14 @@ open class FPVWidget @JvmOverloads constructor(
         fpvSurfaceView.setZOrderOnTop(onTop)
     }
 
-    private fun getBitmapFromSurface(surface: Surface, width: Int, height: Int, callback: (Bitmap?, String?) -> Unit) {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private fun getBitmapFromSurfaceView(surfaceView: SurfaceView, width: Int, height: Int, callback: (Bitmap?, String?) -> Unit) {
+        if (!surfaceView.holder.surface.isValid) {
+            callback(null, "Surface is not available")
+            return
+        }
+        val bitmap = createBitmap(width, height)
 
-        PixelCopy.request(surface, bitmap, { result ->
+        PixelCopy.request(surfaceView, bitmap, { result ->
             if (result == PixelCopy.SUCCESS) {
                 callback(bitmap, null)
             } else {
@@ -374,7 +377,7 @@ open class FPVWidget @JvmOverloads constructor(
     }
 
     fun getBitmap(callback: (Bitmap?, String?) -> Unit) {
-        surface?.let { getBitmapFromSurface(it, 200, 200, callback) }
+        getBitmapFromSurfaceView(fpvSurfaceView, 200, 200, callback)
     }
 
     fun setSurfaceViewZOrderMediaOverlay(isMediaOverlay: Boolean) {
