@@ -309,7 +309,7 @@
     <string name="uxsdk_rtk_state_account_expire">Time verification failed</string>
     <string name="uxsdk_rtk_state_connecting">Connecting...</string>
     <string name="uxsdk_rtk_state_coordinate_fialed">Setting network RTK coordinates failed</string>
-    <string name="uxsdk_rtk_state_network_err">Network unavailable</string>
+    <string name="uxsdk_rtk_state_network_err">Internet connection unavailable</string>
     <string name="uxsdk_rtk_state_auth_failed">Verification failed</string>
     <string name="uxsdk_rtk_state_unknown">Unknown error</string>
 
