@@ -803,7 +803,7 @@ open class RTKSatelliteStatusWidget @JvmOverloads constructor(
         var rtkStatusColor: Int =
             getRTKConnectionStatusLabelTextColor(RTKSatelliteStatusWidgetModel.RTKBaseStationState.DISCONNECTED)
 
-        when (networkServiceState.state) {
+        when (if (networkServiceState.isInternetAvailable) networkServiceState.state else RTKServiceState.NETWORK_NOT_REACHABLE) {
             RTKServiceState.RTCM_CONNECTED,
             RTKServiceState.RTCM_NORMAL,
             RTKServiceState.RTCM_USER_HAS_ACTIVATE,
