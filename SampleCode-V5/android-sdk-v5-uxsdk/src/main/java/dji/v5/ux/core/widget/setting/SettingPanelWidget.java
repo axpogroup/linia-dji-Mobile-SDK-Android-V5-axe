@@ -65,6 +65,8 @@ public class SettingPanelWidget extends ConstraintLayoutWidget<Boolean> implemen
     private VerticalTabLayout mTabLayout;
     private Disposable mRestartDispose;
     private CompositeDisposable mCompositeDisposable = new CompositeDisposable();
+    // Kept so that rebuilding the tabs, e.g. after the aircraft type is known, keeps the RTK tab
+    private boolean mIsRtkModuleAvailable;
 
     private SettingPanelWidgetModel widgetModel = new SettingPanelWidgetModel(DJISDKModel.getInstance(), ObservableInMemoryKeyedStore.getInstance());
 
@@ -126,6 +128,7 @@ public class SettingPanelWidget extends ConstraintLayoutWidget<Boolean> implemen
         }));
 
         mCompositeDisposable.add(RTKStartServiceHelper.INSTANCE.getRtkModuleAvailable().distinctUntilChanged().observeOn(AndroidSchedulers.mainThread()).subscribe(aBoolean -> {
+            mIsRtkModuleAvailable = aBoolean;
             if (isSupportAdvRtk(aBoolean)) {
                 mAdapter.addRTKPanel();
             } else {
@@ -258,7 +261,7 @@ public class SettingPanelWidget extends ConstraintLayoutWidget<Boolean> implemen
 
         mFragments.add(SettingMenuFragment.newInstance(MenuFragmentFactory.FRAGMENT_TAG_GIMBAL));
 
-        if (isSupportAdvRtk(false)) {
+        if (isSupportAdvRtk(mIsRtkModuleAvailable)) {
             menus.add(new MenuBean(R.drawable.uxsdk_ic_setting_rtk_active, R.drawable.uxsdk_ic_setting_rtk));
             mFragments.add(SettingMenuFragment.newInstance(MenuFragmentFactory.FRAGMENT_TAG_RTK));
         }
