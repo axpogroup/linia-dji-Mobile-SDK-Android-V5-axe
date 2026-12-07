@@ -58,7 +58,6 @@ object RTKStartServiceHelper {
 
     private var productType: ProductType = ProductType.UNKNOWN
     private var rtkDongleConnection = false
-    private var fcConnected = false
     private val rtkModuleAvailableProcessor = DataProcessor.create(false)
     private var rtkSource: RTKReferenceStationSource = RTKReferenceStationSource.UNKNOWN
     private val isStartRTKing = AtomicBoolean(false)
@@ -154,8 +153,7 @@ object RTKStartServiceHelper {
             KeyTools.createKey(
                 FlightControllerKey.KeyConnection), this).subscribe {
             LogUtils.i(TAG, "fcConnected=$it")
-            if (fcConnected != it) {
-                fcConnected = it
+            if (it) {
                 updateData()
             }
 
@@ -164,23 +162,23 @@ object RTKStartServiceHelper {
 
     @Synchronized
     private fun updateData() {
-        if (refreshRtkModuleAvailable() && !isHasStartRTK.get()) {
+        if (checkRtkModuleAvailable() && !isHasStartRTK.get()) {
             startRtkService()
         }
     }
 
     /**
-     * Reads whether the RTK module is available from the current key values and publishes it to
-     * [rtkModuleAvailable]. The values are read directly rather than taken from the key listeners,
-     * because on some starts the listeners never report the aircraft connecting.
+     * Reads whether the RTK module is available and publishes it to [rtkModuleAvailable]. The
+     * aircraft connection and product type are read directly rather than taken from the key
+     * listeners, because on some aircraft (M400) the listener never reports the aircraft connecting.
      */
     @Synchronized
-    private fun refreshRtkModuleAvailable(): Boolean {
+    private fun checkRtkModuleAvailable(): Boolean {
         val isFcConnected = FlightControllerKey.KeyConnection.create().get(false)
         val isRtkModuleAvailable = when (ProductKey.KeyProductType.create().get(ProductType.UNKNOWN)) {
             ProductType.DJI_MAVIC_3_ENTERPRISE_SERIES ->
                 // 外接RTK的判断RTK Dongle连接状态
-                RtkMobileStationKey.KeyIsRTKDongleConnect.create().get(false) && isFcConnected
+                rtkDongleConnection && isFcConnected
             else ->
                 // 其他行业飞机内置RTK的飞机都是true
                 isFcConnected
@@ -456,7 +454,7 @@ object RTKStartServiceHelper {
         val isNetworkRTK = isNetworkRTK(rtkSource)
         val isNetworkAvailable = NetworkUtils.isNetworkAvailable()
         val isNotChannelB = !isChannelB()
-        val isRtkModuleAvailable = refreshRtkModuleAvailable()
+        val isRtkModuleAvailable = checkRtkModuleAvailable()
         log("RTKServiceHelper: isConnected=$isConnected, isNetworkRTK=$isNetworkRTK, isNetworkAvailable=$isNetworkAvailable, isNotChannelB=$isNotChannelB, isRtkModuleAvailable=$isRtkModuleAvailable")
         return (isConnected
                 && isNetworkRTK
