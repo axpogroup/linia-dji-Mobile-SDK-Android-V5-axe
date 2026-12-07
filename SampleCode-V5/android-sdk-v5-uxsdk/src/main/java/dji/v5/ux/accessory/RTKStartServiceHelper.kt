@@ -153,8 +153,8 @@ object RTKStartServiceHelper {
         RxUtil.addListener(
             KeyTools.createKey(
                 FlightControllerKey.KeyConnection), this).subscribe {
+            LogUtils.i(TAG, "fcConnected=$it")
             if (fcConnected != it) {
-                LogUtils.i(TAG, "fcConnected=$it")
                 fcConnected = it
                 updateData()
             }
@@ -164,19 +164,31 @@ object RTKStartServiceHelper {
 
     @Synchronized
     private fun updateData() {
-        val isRtkModuleAvailable = when (productType) {
-            ProductType.DJI_MAVIC_3_ENTERPRISE_SERIES ->
-                // 外接RTK的判断RTK Dongle连接状态
-                rtkDongleConnection && fcConnected
-            else ->
-                // 其他行业飞机内置RTK的飞机都是true
-                fcConnected
-        }
-        rtkModuleAvailableProcessor.onNext(isRtkModuleAvailable)
-
-        if (isRtkModuleAvailable && !isHasStartRTK.get()) {
+        if (refreshRtkModuleAvailable() && !isHasStartRTK.get()) {
             startRtkService()
         }
+    }
+
+    /**
+     * Reads whether the RTK module is available from the current key values and publishes it to
+     * [rtkModuleAvailable]. The values are read directly rather than taken from the key listeners,
+     * because on some starts the listeners never report the aircraft connecting.
+     */
+    @Synchronized
+    private fun refreshRtkModuleAvailable(): Boolean {
+        val isFcConnected = FlightControllerKey.KeyConnection.create().get(false)
+        val isRtkModuleAvailable = when (ProductKey.KeyProductType.create().get(ProductType.UNKNOWN)) {
+            ProductType.DJI_MAVIC_3_ENTERPRISE_SERIES ->
+                // 外接RTK的判断RTK Dongle连接状态
+                RtkMobileStationKey.KeyIsRTKDongleConnect.create().get(false) && isFcConnected
+            else ->
+                // 其他行业飞机内置RTK的飞机都是true
+                isFcConnected
+        }
+        if (rtkModuleAvailableProcessor.value != isRtkModuleAvailable) {
+            rtkModuleAvailableProcessor.onNext(isRtkModuleAvailable)
+        }
+        return isRtkModuleAvailable
     }
 
     /**
@@ -441,11 +453,16 @@ object RTKStartServiceHelper {
      */
     private fun isNeedStartRtkNetworkService(): Boolean {
         val isConnected: Boolean = FlightControllerKey.KeyConnection.create().get(false)
+        val isNetworkRTK = isNetworkRTK(rtkSource)
+        val isNetworkAvailable = NetworkUtils.isNetworkAvailable()
+        val isNotChannelB = !isChannelB()
+        val isRtkModuleAvailable = refreshRtkModuleAvailable()
+        log("RTKServiceHelper: isConnected=$isConnected, isNetworkRTK=$isNetworkRTK, isNetworkAvailable=$isNetworkAvailable, isNotChannelB=$isNotChannelB, isRtkModuleAvailable=$isRtkModuleAvailable")
         return (isConnected
-                && isNetworkRTK(rtkSource)
-                && NetworkUtils.isNetworkAvailable()
-                && !isChannelB()
-                && rtkModuleAvailableProcessor.value)
+                && isNetworkRTK
+                && isNetworkAvailable
+                && isNotChannelB
+                && isRtkModuleAvailable)
     }
 
 
