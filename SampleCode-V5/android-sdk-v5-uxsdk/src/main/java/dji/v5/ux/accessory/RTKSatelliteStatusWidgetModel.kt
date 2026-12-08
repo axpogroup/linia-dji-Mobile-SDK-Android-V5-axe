@@ -1,6 +1,10 @@
 package dji.v5.ux.accessory
 
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import dji.sdk.keyvalue.value.rtkbasestation.RTKReferenceStationSource
 import dji.sdk.keyvalue.value.rtkbasestation.RTKServiceState
 import dji.sdk.keyvalue.value.rtkbasestation.RTKStationConnetState
@@ -10,6 +14,7 @@ import dji.v5.manager.aircraft.rtk.*
 import dji.v5.manager.aircraft.rtk.network.INetworkServiceInfoListener
 import dji.v5.manager.aircraft.rtk.station.RTKStationConnectStatusListener
 import dji.v5.manager.interfaces.IRTKCenter
+import dji.v5.utils.common.ContextUtil
 import dji.v5.utils.common.LogUtils
 import dji.v5.ux.core.base.DJISDKModel
 import dji.v5.ux.core.base.SchedulerProvider
@@ -93,6 +98,24 @@ class RTKSatelliteStatusWidgetModel(
 
     private var mRTKServiceState = RTKServiceState.UNKNOWN
 
+    private val connectivityManager =
+        ContextUtil.getContext().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    @Volatile
+    private var isInternetAvailable = true
+
+    // Network RTK needs internet on the remote controller. Its service state does not report a
+    // missing connection before the service has started, so connectivity is tracked separately.
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            setInternetAvailable(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+        }
+
+        override fun onLost(network: Network) {
+            setInternetAvailable(false)
+        }
+    }
+
     private val networkServiceInfoListener: INetworkServiceInfoListener = object :
         INetworkServiceInfoListener {
         override fun onServiceStateUpdate(state: RTKServiceState?) {
@@ -161,6 +184,9 @@ class RTKSatelliteStatusWidgetModel(
         rtkCenter.customRTKManager.addNetworkRTKServiceInfoListener(networkServiceInfoListener)
         rtkCenter.cmccrtkManager.addNetworkRTKServiceInfoListener(networkServiceInfoListener)
         rtkCenter.rtkStationManager.addRTKStationConnectStatusListener(stationConnectStatusListener)
+        isInternetAvailable = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        connectivityManager.registerDefaultNetworkCallback(networkCallback)
         //测试发现productConnection有时候返回true比较慢，所以在其值返回也是要刷新依赖其者的状态
         productConnection.observeOn(SchedulerProvider.ui()).subscribe {
             updateRTKConnectionState()
@@ -178,6 +204,14 @@ class RTKSatelliteStatusWidgetModel(
         rtkCenter.qxrtkManager.removeNetworkRTKServiceInfoListener(networkServiceInfoListener)
         rtkCenter.customRTKManager.removeNetworkRTKServiceInfoListener(networkServiceInfoListener)
         rtkCenter.cmccrtkManager.removeNetworkRTKServiceInfoListener(networkServiceInfoListener)
+        connectivityManager.unregisterNetworkCallback(networkCallback)
+    }
+
+    private fun setInternetAvailable(isAvailable: Boolean) {
+        if (isInternetAvailable != isAvailable) {
+            isInternetAvailable = isAvailable
+            updateRTKConnectionState()
+        }
     }
 
     private fun updateRTKListener(rtkSource: RTKReferenceStationSource) {
@@ -266,6 +300,7 @@ class RTKSatelliteStatusWidgetModel(
         val isNetworkServiceOpen: Boolean?,
         @get:JvmName("getRTKSignal")
         val rtkSignal: RTKReferenceStationSource?,
+        val isInternetAvailable: Boolean = true,
     )
 
     /**
@@ -305,7 +340,8 @@ class RTKSatelliteStatusWidgetModel(
                 rtkNetworkServiceInfoProcessor.value,
                 rtkSystemStateProcessor.value.rtkHealthy,
                 isNetworkServiceOpen(rtkSystemStateProcessor.value.rtkReferenceStationSource),
-                rtkSystemStateProcessor.value.rtkReferenceStationSource
+                rtkSystemStateProcessor.value.rtkReferenceStationSource,
+                isInternetAvailable
             )
         )
     }
